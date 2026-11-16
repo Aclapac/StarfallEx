@@ -576,6 +576,11 @@ CpuRamAverage = {
 			return math.Round(self.cpuAverage * 1000000), self.cpuAverage / self.cpuLimit * 100
 		end,
 		check = function(self, forceThrow, noThrow)
+			-- Prevent rediculous stack depth
+			if debug.getinfo(1024, "") then
+				return self:doError("sf stack overflow", true, noThrow, true)
+			end
+
 			-- Check ram and cleanup before checking cpu so time spent is measured
 			local ram = gcinfo()
 			if ram > self.ramLimit then
@@ -602,12 +607,15 @@ CpuRamAverage = {
 			end
 		end,
 		doError = function(self, msg, nocatch, noThrow, forceThrow)
+			if self.errored then return end
 			if noThrow then
+				if nocatch then self.errored = true end
 				return SF.MakeError(msg, 3, nocatch, true)
 			else
 				local info = debug.getinfo(3, "S")
 				info = (info and info.short_src or "[C]")
 				if forceThrow or string.find(info, "SF:", 1, true) then
+					if nocatch then self.errored = true end
 					if SERVER and nocatch then
 						local consolemsg = "[Starfall] "..msg..
 							(Ent_IsValid(self.instance.player)
@@ -634,7 +642,8 @@ CpuRamAverage = {
 			cpuSoftLimit = cpuLimit,
 			cpuHardLimit = cpuLimit*1.5,
 			ramLimit = math.min(ramLimit, ramHardlimit*0.95),
-			ramHardlimit = ramHardlimit
+			ramHardlimit = ramHardlimit,
+			errored = false
 		}, t)
 	end
 }
@@ -835,6 +844,7 @@ hook.Add("Think", "SF_Think", function()
 
 	-- Check and attempt recovery from potential failures
 	if SF.runningOps then
+		debug.sethook()
 		SF.runningOps = false
 		SF.OnRunningOps(false)
 		ErrorNoHalt("[Starfall] ERROR: This should not happen, bad addons?\n")
