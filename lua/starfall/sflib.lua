@@ -17,6 +17,7 @@ local function Ent_IsVehicle(ent) return dgetmeta(ent)==VEH_META end
 local function Ent_IsWeapon(ent) return dgetmeta(ent)==WEP_META end
 -- Fixes case where addon detours SetParent and SF doesn't use the detour
 function Ent_SetParent(x,y) Ent_SetParent=ENT_META.SetParent return Ent_SetParent(x,y) end
+function Ent_FollowBone(x,y,z) Ent_FollowBone=ENT_META.FollowBone return Ent_FollowBone(x,y,z) end
 
 local Ply_IsSuperAdmin,Ply_Nick,Ply_PrintMessage,Ply_SteamID = PLY_META.IsSuperAdmin,PLY_META.Nick,PLY_META.PrintMessage,PLY_META.SteamID
 
@@ -637,7 +638,7 @@ SF.SavedUserList = {
 			end
 		end
 	},
-	__call = function(p, prefix, desc, filename, onblock, onunblock)
+	__call = function(p, prefix, desc, filename, onblock, onunblock, auth)
 		local obj = setmetatable({
 			list = {},
 			filename = filename,
@@ -650,10 +651,18 @@ SF.SavedUserList = {
 		end
 
 		SF.SteamIDConcommand("sf_"..prefix.."_add", function(executor, id)
+			if auth and not auth(executor) then 
+				Ply_PrintMessage(executor, HUD_PRINTCONSOLE, "Not allowed!\n")
+				return
+			end
 			obj:add(id)
 		end, "Add a user to list of " .. desc, false)
 
 		SF.SteamIDConcommand("sf_"..prefix.."_remove", function(executor, id)
+			if auth and not auth(executor) then 
+				Ply_PrintMessage(executor, HUD_PRINTCONSOLE, "Not allowed!\n")
+				return
+			end
 			obj:remove(id)
 		end, "Remove a user from list of " .. desc, false,
 		function(cmd)

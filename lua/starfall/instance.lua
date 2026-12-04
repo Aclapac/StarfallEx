@@ -18,7 +18,7 @@ if SERVER then
 	SF.softLockProtection = CreateConVar("sf_timebuffersoftlock", 1, FCVAR_ARCHIVE, "Consumes more cpu, but protects from freezing the game. Only turn this off if you want to use a profiler on your scripts.")
 	SF.softLockProtectionSuperUser = CreateConVar("sf_timebuffersoftlock_superuser", 0, {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Determines whether CPU checks should be done for superusers as well?")
 	SF.RamCap = CreateConVar("sf_ram_max", 1500000, FCVAR_ARCHIVE, "If ram exceeds this limit (in kB), starfalls will be terminated")
-	SF.SuperUsers = SF.SavedUserList("super_users", "users allowed to be superuser", "sf_superusers.txt")
+	SF.SuperUsers = SF.SavedUserList("super_users", "users allowed to be superuser", "sf_superusers.txt", nil, nil, function(ply) return not ply:IsValid() or ply:IsSuperUser() end)
 else
 	SF.cpuQuota = CreateConVar("sf_timebuffer_cl", 0.006, FCVAR_ARCHIVE, "The max average the CPU time can reach.")
 	SF.cpuOwnerQuota = CreateConVar("sf_timebuffer_cl_owner", 0.015, FCVAR_ARCHIVE, "The max average the CPU time can reach for your own chips.")
@@ -607,15 +607,12 @@ CpuRamAverage = {
 			end
 		end,
 		doError = function(self, msg, nocatch, noThrow, forceThrow)
-			if self.errored then return end
 			if noThrow then
-				if nocatch then self.errored = true end
 				return SF.MakeError(msg, 3, nocatch, true)
 			else
 				local info = debug.getinfo(3, "S")
 				info = (info and info.short_src or "[C]")
 				if forceThrow or string.find(info, "SF:", 1, true) then
-					if nocatch then self.errored = true end
 					if SERVER and nocatch then
 						local consolemsg = "[Starfall] "..msg..
 							(Ent_IsValid(self.instance.player)
@@ -642,8 +639,7 @@ CpuRamAverage = {
 			cpuSoftLimit = cpuLimit,
 			cpuHardLimit = cpuLimit*1.5,
 			ramLimit = math.min(ramLimit, ramHardlimit*0.95),
-			ramHardlimit = ramHardlimit,
-			errored = false
+			ramHardlimit = ramHardlimit
 		}, t)
 	end
 }
